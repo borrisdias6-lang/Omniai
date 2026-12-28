@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniAI — Chat, Image & Video Studio</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #18181b; color: #f4f4f5; display: flex; flex-direction: column; height: 100dvh; }
+    header { padding: 10px 14px; background: #27272a; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; border-bottom: 1px solid #3f3f46; }
+    .brand { display: flex; align-items: center; gap: 8px; }
+    header h1 { margin: 0; font-size: 16px; color: #a78bfa; }
+    #quota-badge { font-size: 12px; background: #3f3f46; color: #e4e4e7; padding: 4px 8px; border-radius: 6px; font-weight: 600; cursor: pointer; }
+    #quota-badge.low { background: #854d0e; color: #fef08a; }
+    #quota-badge.empty { background: #991b1b; color: #fecaca; }
+    #quota-badge.pro { background: #065f46; color: #6ee7b7; }
+    .mode-btns { display: flex; gap: 6px; }
+    .mode-btns button { background: #3f3f46; color: #fff; border: none; padding: 7px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .mode-btns button.active { background: #7c3aed; }
+    #warning-bar { display: none; background: #713f12; color: #fef08a; text-align: center; padding: 8px 12px; font-size: 13px; border-bottom: 1px solid #a16207; }
+    #warning-bar button { background: #f59e0b; color: #18181b; border: none; padding: 4px 10px; border-radius: 6px; font-weight: 700; margin-left: 8px; cursor: pointer; }
+    #chat-box { flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+    .msg { padding: 11px 14px; border-radius: 12px; max-width: 88%; line-height: 1.45; font-size: 15px; white-space: pre-wrap; word-wrap: break-word; }
+    .user { background: #7c3aed; align-self: flex-end; }
+    .ai { background: #27272a; align-self: flex-start; border: 1px solid #3f3f46; }
+    .ai img { max-width: 100%; border-radius: 10px; margin-top: 8px; display: block; }
+    .scene-card { background: #18181b; border: 1px solid #3f3f46; border-radius: 10px; padding: 10px; margin-top: 10px; }
+    .scene-card strong { color: #a78bfa; display: block; margin-bottom: 4px; }
+    #input-area { padding: 10px; background: #27272a; border-top: 1px solid #3f3f46; display: flex; gap: 8px; }
+    #prompt { flex: 1; padding: 11px 12px; border-radius: 10px; border: 1px solid #52525b; background: #18181b; color: #fff; font-size: 15px; outline: none; }
+    #send-btn { background: #7c3aed; color: #fff; border: none; padding: 0 16px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+    #send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* FamPay UPI Upgrade Modal */
+    #pro-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 99; align-items: center; justify-content: center; padding: 16px; overflow-y: auto; }
+    .modal-card { background: #27272a; border: 1px solid #7c3aed; border-radius: 16px; max-width: 390px; width: 100%; padding: 20px; text-align: center; }
+    .modal-card h2 { margin: 0 0 6px; color: #a78bfa; font-size: 21px; }
+    .price-tag { font-size: 30px; font-weight: 800; color: #fff; margin: 8px 0; }
+    .price-tag span { font-size: 14px; color: #a1a1aa; font-weight: normal; }
+    .perks { text-align: left; margin: 12px 0; padding: 0; list-style: none; font-size: 13.5px; color: #e4e4e7; }
+    .perks li { margin-bottom: 6px; }
+    .pay-btn { display: block; width: 100%; background: #7c3aed; color: #fff; text-decoration: none; padding: 12px; border-radius: 10px; font-weight: bold; font-size: 15px; border: none; cursor: pointer; margin-top: 8px; }
+    .upi-box { background: #18181b; border: 1px dashed #52525b; border-radius: 8px; padding: 8px 10px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .upi-box button { background: #3f3f46; color: #fff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .proof-link { display: inline-block; margin-top: 10px; font-size: 13px; color: #38bdf8; text-decoration: underline; }
+    .code-box { display: flex; gap: 6px; margin-top: 12px; }
+    .code-box input { flex: 1; padding: 9px 10px; border-radius: 8px; border: 1px solid #52525b; background: #18181b; color: #fff; font-size: 13px; }
+    .code-box button { background: #10b981; color: #18181b; border: none; padding: 0 14px; border-radius: 8px; font-weight: bold; cursor: pointer; }
+    .close-btn { background: transparent; color: #a1a1aa; border: none; margin-top: 12px; font-size: 13px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>⚡ OmniAI</h1>
+      <span id="quota-badge" onclick="openProModal()">10/10 left</span>
+    </div>
+    <div class="mode-btns">
+      <button id="btn-chat" class="active" onclick="setMode('chat')">💬 Chat</button>
+      <button id="btn-img" onclick="setMode('image')">🎨 Image</button>
+      <button id="btn-vid" onclick="setMode('video')">🎬 Video</button>
+    </div>
+  </header>
+
+  <div id="warning-bar"></div>
+
+  <div id="chat-box">
+    <div class="msg ai">Hey! Choose a mode at the top:
+• 💬 Chat: Fast AI answers, writing & coding
+• 🎨 Image: Generate custom AI artwork
+• 🎬 Video: Generate a 3-scene animated storyboard + script
+
+Free plan includes 10 requests/day. Upgrade to Pro for ₹100/month via UPI for unlimited access!</div>
+  </div>
+
+  <div id="input-area">
+    <input id="prompt" type="text" placeholder="Ask anything, math, code..." onkeydown="if(event.key==='Enter') send()" />
+    <button id="send-btn" onclick="send()">Send</button>
+  </div>
+
+  <!-- FamPay UPI Upgrade Modal -->
+  <div id="pro-modal">
+    <div class="modal-card">
+      <h2>⚡ Upgrade to OmniAI Pro</h2>
+      <p style="color:#a1a1aa; font-size:13px; margin:0;">Unlock unlimited AI power for 30 days</p>
+      <div class="price-tag">₹100 <span>/ month</span></div>
+      <ul class="perks">
+        <li>✅ Unlimited Chat, Coding & Writing</li>
+        <li>✅ Unlimited AI Image Generation</li>
+        <li>✅ Unlimited 3-Scene Video Storyboards</li>
+        <li>✅ Priority Fast Speed (No Daily Reset)</li>
+      </ul>
+
+      <a id="pay-link" href="#" class="pay-btn">📲 Pay ₹100 via UPI App (GPay / FamPay)</a>
+
+      <div class="upi-box">
+        <span>UPI: <strong id="upi-text" style="color:#a78bfa;">9922745300@fam</strong></span>
+        <button onclick="copyUPI()">Copy ID</button>
+      </div>
+
+      <a id="proof-link" href="#" target="_blank" class="proof-link">1. Paid? Send screenshot here to get Pro Code →</a>
+
+      <div class="code-box">
+        <input id="unlock-input" type="text" placeholder="2. Paste Pro Code here" />
+        <button onclick="activatePro()">Unlock</button>
+      </div>
+      <button class="close-btn" onclick="closeProModal()">Maybe later</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // PASTE YOUR GROQ API KEY (gsk_...) BELOW:
+    // ==========================================
+    const API_KEY ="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";
+    const FAMPAY_UPI_ID = "9922745300@fam";
+    const CONTACT_LINK = "https://instagram.com/kingz_gt15";
+    const PRO_SECRET_CODE = "OMNI100";
+
+    const DAILY_LIMIT = 10;
+    // ==========================================
+
+    document.getElementById("upi-text").textContent = FAMPAY_UPI_ID;
+    document.getElementById("pay-link").href = "upi://pay?pa=" + encodeURIComponent(FAMPAY_UPI_ID) + "&pn=OmniAI%20Pro&am=100&cu=INR";
+    document.getElementById("proof-link").href = CONTACT_LINK;
+
+    let mode = "chat";
+
+    function copyUPI() {
+      navigator.clipboard.writeText(FAMPAY_UPI_ID);
+      alert("Copied UPI ID: " + FAMPAY_UPI_ID);
+    }
+
+    function isPro() {
+      return localStorage.getItem("omniai_pro") === "true";
+    }
+
+    function openProModal() {
+      document.getElementById("pro-modal").style.display = "flex";
+    }
+
+    function closeProModal() {
+      document.getElementById("pro-modal").style.display = "none";
+    }
+
+    function activatePro() {
+      const code = document.getElementById("unlock-input").value.trim().toUpperCase();
+      if (code === PRO_SECRET_CODE) {
+        localStorage.setItem("omniai_pro", "true");
+        closeProModal();
+        updateQuotaUI();
+        addMsg("🎉 OmniAI Pro unlocked! You now have unlimited access.", "ai");
+      } else {
+        alert("Invalid Pro code. Send ₹100 to " + FAMPAY_UPI_ID + " and share the screenshot to get your unlock code!");
+      }
+    }
+
+    function getUsage() {
+      const today = new Date().toDateString();
+      const saved = JSON.parse(localStorage.getItem("omniai_usage") || "{}");
+      if (saved.date !== today) return { date: today, count: 0 };
+      return saved;
+    }
+
+    function updateQuotaUI() {
+      const badge = document.getElementById("quota-badge");
+      const warn = document.getElementById("warning-bar");
+      const btn = document.getElementById("send-btn");
+      const input = document.getElementById("prompt");
+
+      if (isPro()) {
+        badge.textContent = "👑 PRO";
+        badge.className = "pro";
+        warn.style.display = "none";
+        btn.disabled = false;
+        input.disabled = false;
+        return 999;
+      }
+
+      const usage = getUsage();
+      const left = Math.max(0, DAILY_LIMIT - usage.count);
+      badge.textContent = left + "/" + DAILY_LIMIT + " left";
+      badge.className = "";
+
+      if (left === 0) {
+        badge.classList.add("empty");
+        warn.style.display = "block";
+        warn.innerHTML = '⚠️ Free limit reached! Upgrade for ₹100/mo <button onclick="openProModal()">Upgrade ₹100/mo</button>';
+        btn.disabled = true;
+        input.disabled = true;
+        input.placeholder = "Free limit reached — Upgrade for ₹100/month";
+      } else if (left <= 3) {
+        badge.classList.add("low");
+        warn.style.display = "block";
+        warn.innerHTML = '⚠️ Only ' + left + ' free message' + (left === 1 ? '' : 's') + ' left! <button onclick="openProModal()">Go Pro ₹100/mo</button>';
+      } else {
+        warn.style.display = "none";
+      }
+      return left;
+    }
+
+    function consumeCredit() {
+      if (isPro()) return;
+      const usage = getUsage();
+      usage.count += 1;
+      localStorage.setItem("omniai_usage", JSON.stringify(usage));
+      if (updateQuotaUI() === 0) openProModal();
+    }
+
+    function setMode(newMode) {
+      mode = newMode;
+      document.getElementById("btn-chat").classList.toggle("active", mode === "chat");
+      document.getElementById("btn-img").classList.toggle("active", mode === "image");
+      document.getElementById("btn-vid").classList.toggle("active", mode === "video");
+      if (isPro() || getUsage().count < DAILY_LIMIT) {
+        document.getElementById("prompt").placeholder =
+          mode === "chat" ? "Ask anything, math, code..." :
+          mode === "image" ? "Describe the image you want to create..." :
+          "Describe your video story idea (e.g. cyber bike chase)...";
+      }
+    }
+
+    function addMsg(text, sender) {
+      const box = document.getElementById("chat-box");
+      const div = document.createElement("div");
+      div.className = "msg " + sender;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+      return div;
+    }
+
+    async function callAI(promptText) {
+      const url = "https://" + "api." + "groq.com" + "/openai/v1/chat/completions";
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": "Bearer " + API_KEY
+        },
+        body: JSON.stringify({
+          model: "llama-3.3-70b-versatile",
+          messages: [{ role: "user", content: promptText }]
+        })
+      });
+      const data = await res.json();
+      if (data?.choices?.[0]?.message?.content) {
+        return data.choices[0].message.content;
+      }
+      throw new Error(data?.error?.message || "Check your Groq API key");
+    }
+
+    async function send() {
+      if (updateQuotaUI() <= 0) {
+        openProModal();
+        return;
+      }
+
+      const input = document.getElementById("prompt");
+      const btn = document.getElementById("send-btn");
+      const text = input.value.trim();
+      if (!text) return;
+
+      addMsg(text, "user");
+      input.value = "";
+      btn.disabled = true;
+      consumeCredit();
+
+      const imgHost = "https://" + "image.pollinations.ai" + "/prompt/";
+
+      if (mode === "image") {
+        const loading = addMsg("Generating image...", "ai");
+        const imgUrl = imgHost + encodeURIComponent(text) + "?width=768&height=768&nologo=true";
+        const img = document.createElement("img");
+        img.onload = () => { loading.textContent = "Here is your image:"; loading.appendChild(img); };
+        img.onerror = () => { loading.textContent = "Could not load image. Try again."; };
+        img.src = imgUrl;
+        if (isPro() || getUsage().count < DAILY_LIMIT) btn.disabled = false;
+        return;
+      }
+
+      if (mode === "video") {
+        const loading = addMsg("Creating your 3-scene video storyboard & visuals...", "ai");
+        try {
+          const storyPrompt = `Create a 3-scene short video plan for: "${text}". Reply strictly in this format:
+VOICEOVER: [2-3 sentence narration]
+SCENE 1 PROMPT: [visual description]
+SCENE 1 MOTION: [camera/character movement]
+SCENE 2 PROMPT: [visual description]
+SCENE 2 MOTION: [camera/character movement]
+SCENE 3 PROMPT: [visual description]
+SCENE 3 MOTION: [camera/character movement]`;
+
+          const plan = await callAI(storyPrompt);
+          loading.textContent = "🎬 Your Video Storyboard:\n\n" + plan + "\n\nGenerating 3 preview frames below (animate these in Kling AI, Hailuo, or PixVerse):";
+
+          const matches = [...plan.matchAll(/SCENE \d PROMPT:\s*(.+)/gi)];
+          matches.slice(0, 3).forEach((m, idx) => {
+            const card = document.createElement("div");
+            card.className = "scene-card";
+            card.innerHTML = "<strong>Scene " + (idx + 1) + " Frame</strong>";
+            const img = document.createElement("img");
+            img.src = imgHost + encodeURIComponent(m[1].trim() + ", cinematic 3D animation, 8k") + "?width=540&height=960&nologo=true";
+            card.appendChild(img);
+            loading.appendChild(card);
+          });
+        } catch (e) {
+          loading.textContent = "Error: " + e.message;
+        }
+        if (isPro() || getUsage().count < DAILY_LIMIT) btn.disabled = false;
+        return;
+      }
+
+      const loading = addMsg("Thinking...", "ai");
+      try {
+        const reply = await callAI(text);
+        loading.textContent = reply;
+      } catch (e) {
+        loading.textContent = "Error: " + e.message;
+      }
+      if (isPro() || getUsage().count < DAILY_LIMIT) btn.disabled = false;
+    }
+
+    updateQuotaUI();
+  </script>
+</body>
+</html>
