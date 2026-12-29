@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OmniAI — Chat, Image & Video Studio</title>
+  <link rel="manifest" href="/manifest.json" />
   <meta name="google-site-verification" content="JXqqf_ZhZM508NfaZbB32N3pFW4EyihUi49R-rok0SA" />
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
@@ -323,6 +324,10 @@ SCENE 3 MOTION: [camera/character movement]`;
     }
 
     updateQuotaUI();
+    if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js");
+}
+
   </script>
 </body>
 </html>
